@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SAPC Agent Console</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: command-console split — conversation rail on the left, live analytic workspace on the right. */
+:root{
+  --bg:#E9EEF2; --surface:#FFFFFF; --surface-2:#F3F6F8; --ink:#13222E; --muted:#5B6C79; --line:#D3DCE3;
+  --accent:#0D6C76; --accent-ink:#FFFFFF; --accent-soft:#DCEFF0;
+  --signal:#B86E0C; --signal-soft:#FBEBD3;
+  --good:#1D7F47; --good-soft:#DDF2E5; --bad:#B23A30; --bad-soft:#F8E0DD;
+  --prev:#97A7B3; --chart-grid:#E3E9EE;
+  --f-display:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C151C; --surface:#13202A; --surface-2:#182934; --ink:#E2EAEF; --muted:#8C9FAC; --line:#26394A;
+  --accent:#43B4BD; --accent-ink:#06191C; --accent-soft:#163A40;
+  --signal:#E7A33E; --signal-soft:#3A2C15;
+  --good:#52C584; --good-soft:#143224; --bad:#E7695E; --bad-soft:#3B1B19;
+  --prev:#536B7C; --chart-grid:#1F313F; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0C151C; --surface:#13202A; --surface-2:#182934; --ink:#E2EAEF; --muted:#8C9FAC; --line:#26394A;
+  --accent:#43B4BD; --accent-ink:#06191C; --accent-soft:#163A40;
+  --signal:#E7A33E; --signal-soft:#3A2C15;
+  --good:#52C584; --good-soft:#143224; --bad:#E7695E; --bad-soft:#3B1B19;
+  --prev:#536B7C; --chart-grid:#1F313F; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--f-body);margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:.01em}
+.mono{font-family:var(--f-mono)}
+.app{display:grid;grid-template-rows:auto 1fr;grid-template-columns:minmax(0,1fr);height:100%}
+
+/* Header */
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:34px;height:34px;border-radius:8px;background:var(--accent);display:grid;place-items:center;flex:none}
+.mark svg{width:20px;height:20px}
+.brand h1{font-size:20px;line-height:1.1}
+.brand small{display:block;color:var(--muted);font-size:12px;font-family:var(--f-body)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--signal-soft);color:var(--signal);font-weight:600;white-space:nowrap}
+.top .spacer{flex:1}
+.role{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.role select{background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--ink);max-width:230px}
+
+/* Main split */
+.main{display:grid;grid-template-columns:minmax(340px,420px) minmax(0,1fr);min-height:0}
+.chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--surface)}
+.msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:100%;min-width:0}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-ink);padding:9px 12px;border-radius:12px 12px 2px 12px;max-width:88%}
+.msg.agent{align-self:stretch}
+.who{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.who i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+.bubble{background:var(--surface-2);border:1px solid var(--line);border-radius:2px 12px 12px 12px;padding:10px 12px}
+.bubble p{margin:0 0 6px}.bubble p:last-child{margin:0}
+.bubble ul{margin:4px 0 6px;padding-left:18px}
+.trace{font-family:var(--f-mono);font-size:11.5px;border-left:2px solid var(--line);margin:0 0 8px 2px;padding:2px 0 2px 10px;display:flex;flex-direction:column;gap:3px;color:var(--muted)}
+.trace .st{display:grid;grid-template-columns:auto 1fr;gap:6px;animation:fade .25s ease both}
+.trace b{font-weight:500;color:var(--accent);white-space:nowrap}
+.trace span{min-width:0;overflow-wrap:anywhere}
+.thinking{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.thinking::after{content:"▍";animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+@keyframes fade{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12.5px;font-weight:500}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08);color:var(--accent-ink)}
+.btn.approve{background:var(--good);border-color:var(--good);color:#fff}
+.btn.reject{color:var(--bad);border-color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.composer{border-top:1px solid var(--line);padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px}
+.script{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.chip{flex:none;border:1px dashed var(--line);background:var(--surface-2);border-radius:99px;padding:4px 10px;font-size:12px;cursor:pointer;white-space:nowrap;color:var(--ink)}
+.chip:hover{border-color:var(--accent);border-style:solid}
+.chip em{font-style:normal;color:var(--accent);font-family:var(--f-mono);margin-right:4px}
+.chip.done{opacity:.55}
+.inrow{display:flex;gap:8px}
+.inrow textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-2);min-height:42px;max-height:120px}
+.inrow button{flex:none}
+
+/* Workspace */
+.work{display:flex;flex-direction:column;min-height:0;min-width:0}
+.tabs{display:flex;gap:2px;padding:8px 16px 0;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--bg)}
+.tab{border:0;background:none;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent;color:var(--muted);font-weight:500;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.badge{font-size:10.5px;min-width:18px;padding:1px 5px;border-radius:99px;background:var(--line);color:var(--ink);text-align:center;font-variant-numeric:tabular-nums}
+.badge.hot{background:var(--signal);color:#fff}
+.pane{flex:1;overflow-y:auto;padding:16px;min-width:0}
+
+/* Dashboard template SAPC-STD-v1 */
+.dash{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.dhead{padding:16px 18px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between}
+.dhead h2{font-size:24px;line-height:1.15}
+.dhead .sub{color:var(--muted);font-size:13px;margin-top:2px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font-size:11px;padding:2px 7px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-family:var(--f-mono)}
+.ptabs{display:flex;gap:4px;padding:8px 18px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+.ptab{border:1px solid var(--line);border-bottom:0;background:var(--surface-2);border-radius:6px 6px 0 0;padding:5px 10px;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.ptab[aria-selected="true"]{background:var(--surface);color:var(--accent);font-weight:600}
+.dbody{padding:16px 18px;display:flex;flex-direction:column;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface-2);min-width:0}
+.kpi .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.kpi .v{font-family:var(--f-display);font-size:30px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi .d{font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi.calc{border-style:dashed;border-color:var(--accent)}
+.up-bad{color:var(--bad)}.down-good{color:var(--good)}.up-good{color:var(--good)}.down-bad{color:var(--bad)}.flat{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}
+.card.span2{grid-column:1/-1}
+.card h3{font-size:16px;font-weight:600;margin-bottom:2px}
+.card .note{font-size:12px;color:var(--muted);margin-bottom:8px}
+.cv{position:relative;height:240px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600}
+tr.hl td{background:var(--bad-soft)}
+th.calc,td.calc{color:var(--accent)}
+.heat td{text-align:center;font-size:12px;padding:6px 4px}
+.ins{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.ins li{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
+.ins .sev{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:var(--bad)}
+.ins .sev.m{background:var(--signal)}
+.dfoot{padding:10px 18px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 16px;background:var(--surface-2)}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}
+.toolbar .t{font-size:12px;color:var(--muted);margin-right:auto}
+
+/* Empty state */
+.empty{border:1px dashed var(--line);border-radius:10px;padding:28px;text-align:center;color:var(--muted);background:var(--surface)}
+.empty h3{color:var(--ink);font-size:20px;margin-bottom:6px}
+
+/* Lists (approvals, ops, tickets, audit, library) */
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;grid-template-columns:4px 1fr;gap:12px;min-width:0}
+.item .stripe{border-radius:2px;background:var(--line)}
+.item.pending .stripe{background:var(--signal)}
+.item.ok .stripe{background:var(--good)}
+.item.no .stripe{background:var(--bad)}
+.item.info .stripe{background:var(--accent)}
+.item h3{font-size:16px;font-weight:600}
+.item .row{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);margin-top:4px}
+.item p{margin:6px 0 0}
+.status{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;padding:2px 7px;border-radius:4px}
+.status.pending{background:var(--signal-soft);color:var(--signal)}
+.status.ok{background:var(--good-soft);color:var(--good)}
+.status.no{background:var(--bad-soft);color:var(--bad)}
+.status.info{background:var(--accent-soft);color:var(--accent)}
+.rec{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:10px 12px;margin-top:8px}
+.rec .h{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.rec .h strong{font-family:var(--f-display);font-size:15.5px}
+.rec .rank{font-family:var(--f-mono);font-size:11px;color:var(--accent)}
+.rec .m{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--muted);margin:4px 0}
+.reason{display:flex;gap:6px;margin-top:6px}
+.reason input{flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--surface-2)}
+.timeline{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:12px}
+.timeline li{display:grid;grid-template-columns:70px 1fr;gap:8px}
+.timeline time{font-family:var(--f-mono);color:var(--muted)}
+.audit td{white-space:normal;text-align:left;vertical-align:top}
+.audit td.h{font-family:var(--f-mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.lib .item{cursor:pointer}
+.lib .item:hover{border-color:var(--accent)}
+.sect{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;margin:4px 0 8px}
+
+.toast{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:13px;max-width:min(380px,calc(100vw - 32px));box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:50;animation:fade .2s ease both}
+
+@media (max-width:900px){
+  .app{height:auto;min-height:100%}
+  .main{grid-template-columns:minmax(0,1fr)}
+  .role select{max-width:100%}
+  .chat{border-right:0;border-bottom:1px solid var(--line);height:75vh}
+  .grid{grid-template-columns:1fr}
+  .pane{overflow:visible}
+}
+</style>
+</head><body>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Z"/><path d="M8 13l2.5 2.5L16 10"/></svg></div>
+      <div><h1>SAPC Agent Console</h1><small>Security Analysis &amp; Prediction Center · Agentic AI proof of concept</small></div>
+    </div>
+    <span class="pill" title="All figures are generated for demonstration">Synthetic demo data</span>
+    <div class="spacer"></div>
+    <label class="role" for="role">Signed in as
+      <select id="role">
+        <option value="Center Manager" selected>Center Manager · approver</option>
+        <option value="Department Director">Department Director · approver</option>
+        <option value="Responsible Officer">Responsible Officer · approver</option>
+        <option value="Data Analyst">Data Analyst · view only</option>
+      </select>
+    </label>
+  </header>
+
+  <div class="main">
+    <section class="chat" aria-label="Agent conversation">
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+      <div class="composer">
+        <div class="script" id="script" aria-label="Demo script"></div>
+        <form class="inrow" id="form">
+          <textarea id="q" rows="1" placeholder="Ask the agent for an analysis…" aria-label="Message the agent"></textarea>
+          <button class="btn primary" type="submit" id="send">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="work" aria-label="Workspace">
+      <nav class="tabs" role="tablist" id="tabs"></nav>
+      <div class="pane" id="pane"></div>
+    </section>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+   1. SYNTHETIC DATA  (SAPC_DM.INCIDENTS + MET_DM.WEATHER_OBS)
+   ===================================================================== */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = mulberry32(20261126);
+function poisson(l){let L=Math.exp(-l),k=0,p=1;do{k++;p*=rnd()}while(p>L);return k-1}
+function pick(arr,w){let s=0,t=rnd()*w.reduce((a,b)=>a+b,0);for(let i=0;i<arr.length;i++){s+=w[i];if(t<=s)return arr[i]}return arr[arr.length-1]}
+
+const TODAY = (()=>{const d=new Date();d.setHours(0,0,0,0);return d})();
+const ZONES = {
+  A:{area:"Downtown",           w:3.0, streets:["Street A (Central Ave)","Al Wahda St","Market Rd"]},
+  B:{area:"Port & Industrial",  w:2.6, streets:["Port Highway","Factory Rd","Logistics Ring"]},
+  C:{area:"University District",w:2.3, streets:["Campus Blvd","Stadium Rd","Library St"]},
+  D:{area:"Residential North",  w:1.1, streets:["Palm St","Garden Rd","Oasis Ave"]},
+  E:{area:"Coastal Strip",      w:0.9, streets:["Corniche Rd","Marina Walk","Beach St"]},
+  F:{area:"Airport Corridor",   w:1.0, streets:["Airport Rd","Cargo Way","Terminal Link"]}
+};
+const ZK = Object.keys(ZONES);
+const TYPES = {Accident:1.0, "Traffic Violation":1.6, Theft:0.45, Vandalism:0.22, Assault:0.12};
+const HOURW = [1,.6,.5,.4,.5,1,2.2,3.6,3.4,2,1.6,1.7,2,1.9,1.8,2.4,3.3,3.8,3.2,2.4,1.9,1.6,1.3,1.1];
+const WX = ["Clear","Dust","Fog","Rain","Sandstorm"], WXW=[72,11,8,4,5], WXM={Clear:1,Dust:1.25,Fog:1.6,Rain:1.7,Sandstorm:1.8};
+
+function qStart(d,off=0){const q=Math.floor(d.getMonth()/3)+off;const y=d.getFullYear()+Math.floor(q/4);return new Date(y,((q%4)+4)%4*3,1)}
+const CUR_Q = qStart(TODAY,0);
+const START = new Date(TODAY.getFullYear()-1, TODAY.getMonth()-2, 1);
+const iso = d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const WEATHER = {}; // MET_DM.WEATHER_OBS — not part of the active dataset until the Data Agent joins it
+const INCIDENTS = [];
+(function generate(){
+  let id=100000;
+  for(let d=new Date(START); d<=TODAY; d.setDate(d.getDate()+1)){
+    const key=iso(d), wx=pick(WX,WXW); WEATHER[key]={condition:wx, visibility_km: wx==="Clear"?10:wx==="Dust"?5:wx==="Rain"?4:wx==="Fog"?1.2:0.8};
+    const inCur = d>=CUR_Q, dow=d.getDay(), weekend=(dow===5||dow===6);
+    for(const z of ZK){
+      const Z=ZONES[z];
+      for(const [t,base] of Object.entries(TYPES)){
+        let lam = base*Z.w*0.55;
+        if(t==="Accident"){ lam*=WXM[wx]; if(weekend) lam*=0.85; if(inCur) lam*= ("ABC".includes(z)?1.28:0.9); }
+        const n=poisson(lam);
+        for(let i=0;i<n;i++){
+          const street = pick(Z.streets,[5,3,2]);
+          const hour = pick([...Array(24).keys()],HOURW);
+          let severity="Minor", injuries=0, fatalities=0;
+          if(t==="Accident"){
+            const hot = street===Z.streets[0] && "ABC".includes(z);
+            severity = pick(["Minor","Serious","Fatal"], hot?[68,27,5]:[78,19,3]);
+            injuries = severity==="Minor"?(rnd()<.35?1:0):severity==="Serious"?1+poisson(.9):1+poisson(.5);
+            fatalities = severity==="Fatal"?1+(rnd()<.2?1:0):0;
+          } else if(t==="Assault"){ injuries = rnd()<.6?1:0; severity = rnd()<.2?"Serious":"Minor"; }
+          INCIDENTS.push({id:"INC-"+(id++),date:key,d:new Date(d),hour,zone:z,street,type:t,severity,injuries,fatalities});
+        }
+      }
+    }
+  }
+})();
+
+/* =====================================================================
+   2. STATE
+   ===================================================================== */
+const state = {
+  fields:["incident_id","date","hour","zone","street","type","severity","injuries","fatalities"],
+  weatherJoined:false,
+  calcItems:[],
+  view:null,            // {name, saved:boolean, pages:[{title,builder,params}], active}
+  library:[{name:"Traffic Safety Overview",owner:"Analytics Team",pages:[{title:"Monthly trend",builder:"breakdown",params:{type:"Accident",by:"month",period:"year"}}]}],
+  recs:[], dispatches:[], tickets:[], audit:[],
+  lastHotspots:null, tab:"dash", seq:{rec:0,ops:4180,drq:311}
+};
+const role = ()=>document.getElementById("role").value;
+const canApprove = ()=>role()!=="Data Analyst";
+
+/* Audit log with a simple hash chain so tampering is detectable */
+function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(16).padStart(8,"0")}
+function audit(action,target,details){
+  const prev = state.audit.length?state.audit[0].hash:"00000000";
+  const e={ts:new Date(),actor:role(),action,target,details};
+  e.hash=fnv(prev+e.ts.toISOString()+e.actor+action+target+details);
+  state.audit.unshift(e); renderTabs(); if(state.tab==="audit") renderPane();
+}
+
+/* =====================================================================
+   3. ANALYTICS HELPERS
+   ===================================================================== */
+const fmt = (n,dp=0)=>Number(n).toLocaleString("en-US",{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const pct = (a,b)=> b? (a-b)/b*100 : 0;
+const daysBetween=(a,b)=>Math.round((b-a)/864e5);
+function period(kind,off){
+  let s,e,label;
+  if(kind==="month"){ s=new Date(TODAY.getFullYear(),TODAY.getMonth()+off,1); e=new Date(s.getFullYear(),s.getMonth()+1,1); label=s.toLocaleString("en-US",{month:"short",year:"numeric"}); }
+  else if(kind==="year"){ s=new Date(TODAY.getFullYear()+off,0,1); e=new Date(s.getFullYear()+1,0,1); if(s<START){s=new Date(START)} label=String(TODAY.getFullYear()+off); }
+  else { s=qStart(TODAY,off); e=qStart(TODAY,off+1); label=`Q${Math.floor(s.getMonth()/3)+1} ${s.getFullYear()}`; }
+  const end = e>TODAY? new Date(TODAY.getTime()+864e5) : e;
+  return {s,e:end,label:label+(e>TODAY?" (to date)":""),short:label,days:Math.max(1,daysBetween(s,end))};
+}
+function rows({type="Accident",p,zone,street}={}){
+  return INCIDENTS.filter(r=>(type==="All"||r.type===type)&&(!p||(r.d>=p.s&&r.d<p.e))&&(!zone||r.zone===zone)&&(!street||r.street===street));
+}
+function base(p,zone){
+  const all=rows({type:"All",p,zone}), acc=all.filter(r=>r.type==="Accident");
+  return {accidents:acc.length,incidents:all.length,injuries:all.reduce((a,r)=>a+r.injuries,0),
+    fatalities:all.reduce((a,r)=>a+r.fatalities,0),serious:acc.filter(r=>r.severity!=="Minor").length,days:p.days};
+}
+const VARS = {accidents:"accidents",accident:"accidents",crashes:"accidents",collisions:"accidents",count:"accidents",
+  incidents:"incidents",incident:"incidents",injuries:"injuries",injury:"injuries",injured:"injuries",
+  fatalities:"fatalities",fatality:"fatalities",deaths:"fatalities",serious:"serious",days:"days"};
+function evalCalc(item,b){ try{ const v=item.fn(b); return isFinite(v)?v:NaN }catch(e){return NaN} }
+function groupCount(list,key){const m={};for(const r of list){const k=typeof key==="function"?key(r):r[key];m[k]=(m[k]||0)+1}return m}
+const HOURBANDS=["00–03","03–06","06–09","09–12","12–15","15–18","18–21","21–24"];
+const band = h=>HOURBANDS[Math.floor(h/3)];
+
+/* =====================================================================
+   4. DASHBOARD BUILDERS  (all output the same template: SAPC-STD-v1)
+   ===================================================================== */
+const TYPE_LABEL = t=>t==="All"?"Incidents":t==="Traffic Violation"?"Violations":t==="Theft"?"Thefts":t==="Assault"?"Assaults":t==="Vandalism"?"Vandalism cases":"Accidents";
+function delta(cur,prev,lowerIsBetter=true){const d=pct(cur,prev);const cls=Math.abs(d)<1?"flat":(d>0?(lowerIsBetter?"up-bad":"up-good"):(lowerIsBetter?"down-good":"down-bad"));return{txt:(d>0?"▲ +":d<0?"▼ ":"")+fmt(d,1)+"%",cls,raw:d}}
+
+const BUILDERS = {
+  compare(pr){
+    const type=pr.type||"Accident", kind=pr.period||"quarter", L=TYPE_LABEL(type);
+    const c=period(kind,0), p=period(kind,-1);
+    const rc=rows({type,p:c}), rp=rows({type,p}), bc=base(c), bp=base(p);
+    const rateC=rc.length/c.days, rateP=rp.length/p.days, dr=delta(rateC,rateP);
+    const kpis=[
+      {l:`${L} · ${c.short}`,v:fmt(rc.length),d:`${fmt(c.days)} days to date`,dc:"flat"},
+      {l:`${L} · ${p.short}`,v:fmt(rp.length),d:`${fmt(p.days)} days (full period)`,dc:"flat"},
+      {l:`Daily rate`,v:fmt(rateC,1),d:`${dr.txt} vs ${fmt(rateP,1)}/day`,dc:dr.cls},
+      {l:"Injuries per day",v:fmt(bc.injuries/c.days,1),...(x=>({d:`${x.txt} vs previous`,dc:x.cls}))(delta(bc.injuries/c.days,bp.injuries/p.days))},
+      {l:"Fatalities",v:fmt(bc.fatalities),...(x=>({d:`${x.txt} per-day vs previous`,dc:x.cls}))(delta(bc.fatalities/c.days,bp.fatalities/p.days))}
+    ];
+    for(const ci of state.calcItems){const vc=evalCalc(ci,bc),vp=evalCalc(ci,bp),x=delta(vc,vp,ci.lowerBetter);kpis.push({l:ci.name,v:fmt(vc,2),d:`${x.txt} vs ${fmt(vp,2)}`,dc:x.cls,calc:true})}
+    const zc=groupCount(rc,"zone"), zp=groupCount(rp,"zone");
+    const zRateC=ZK.map(z=>(zc[z]||0)/c.days), zRateP=ZK.map(z=>(zp[z]||0)/p.days);
+    // monthly trend: last 6 months, rate per day
+    const months=[],mr=[];for(let i=-5;i<=0;i++){const m=period("month",i);months.push(m.short);mr.push(rows({type,p:m}).length/m.days)}
+    const sev=groupCount(rc,"severity"), hb=groupCount(rc,r=>band(r.hour));
+    const tableRows=ZK.map((z,i)=>{const ch=pct(zRateC[i],zRateP[i]);const bz=base(c,z);return{hl:ch>10,cells:[`Zone ${z}`,ZONES[z].area,fmt(zp[z]||0),fmt(zc[z]||0),fmt(zRateP[i],2),fmt(zRateC[i],2),(ch>0?"+":"")+fmt(ch,1)+"%",...state.calcItems.map(ci=>fmt(evalCalc(ci,bz),2))]}});
+    return {
+      title:pr.title||`${L}: ${c.short} vs ${p.short}`,
+      sub:`Rates are normalised per day so a part-complete ${kind} compares fairly with a full one.`,
+      tags:[type==="All"?"All incident types":type,`${c.label}`,`vs ${p.label}`],
+      kpis,
+      widgets:[
+        {kind:"chart",type:"bar",title:`Daily ${L.toLowerCase()} rate by zone`,note:`${p.short} vs ${c.short}, per day`,labels:ZK.map(z=>"Zone "+z),
+          sets:[{label:p.short,data:zRateP,c:"prev"},{label:c.short,data:zRateC,c:"accent"}]},
+        {kind:"chart",type:"line",title:"Six-month trend",note:`${L} per day by month`,labels:months,sets:[{label:"Per day",data:mr,c:"accent",fill:true}]},
+        {kind:"chart",type:"bar",title:"Time of day",note:`${c.short}, by 3-hour band`,labels:HOURBANDS,sets:[{label:L,data:HOURBANDS.map(b=>hb[b]||0),c:"accent"}]},
+        {kind:"chart",type:"doughnut",title:"Severity mix",note:c.short,labels:["Minor","Serious","Fatal"],sets:[{label:"Severity",data:["Minor","Serious","Fatal"].map(s=>sev[s]||0),c:["prev","signal","bad"]}]},
+        {kind:"table",span:2,title:"Zone comparison",note:"Rows highlighted where the daily rate rose more than 10%",
+          cols:["Zone","Area",`${p.short}`,`${c.short}`,"Rate prev","Rate now","Change",...state.calcItems.map(ci=>ci.name)],calcFrom:7,rows:tableRows}
+      ],
+      sources:["SAPC_DM.INCIDENTS"]
+    };
+  },
+  breakdown(pr){
+    const type=pr.type||"Accident", by=pr.by||"zone", kind=pr.period||"quarter", L=TYPE_LABEL(type);
+    const c=period(kind,0);
+    let list=rows({type,p:c}), labels, data, note="", rateLabel="Share";
+    if(by==="month"){
+      const n = kind==="year"?12:6; labels=[];data=[];
+      for(let i=-(n-1);i<=0;i++){const m=period("month",i);labels.push(m.short);data.push(rows({type,p:m}).length)}
+      list=rows({type,p:{s:period("month",-(n-1)).s,e:c.e}});
+    } else {
+      const keyf = by==="hour"?(r=>band(r.hour)):by==="weather"?(r=>WEATHER[r.date].condition):by==="street"?(r=>r.street):(r=>by==="zone"?"Zone "+r.zone:r[by]);
+      const g=groupCount(list,keyf);
+      labels = by==="hour"?HOURBANDS : by==="weather"?WX : Object.keys(g).sort((a,b)=>g[b]-g[a]).slice(0,by==="street"?10:12);
+      if(by==="zone") labels=ZK.map(z=>"Zone "+z);
+      data = labels.map(k=>g[k]||0);
+      if(by==="weather"){ // rate per day of each condition
+        const days={};for(let d=new Date(c.s);d<c.e;d.setDate(d.getDate()+1)){const w=WEATHER[iso(d)].condition;days[w]=(days[w]||0)+1}
+        data = labels.map(k=>days[k]?(g[k]||0)/days[k]:0); rateLabel="Days observed"; note="Accidents per day on days with each condition";
+        this._wxdays=days;
+      }
+    }
+    const total=list.length, bc=base(c);
+    const top = labels[data.indexOf(Math.max(...data))];
+    const kpis=[{l:`${L} · ${c.short}`,v:fmt(total),d:`${fmt(total/c.days,1)} per day`,dc:"flat"},
+      {l:`Highest ${by==="weather"?"risk condition":by}`,v:top||"–",d:by==="weather"?`${fmt(Math.max(...data),1)} per day`:`${fmt(Math.max(...data))} records`,dc:"flat"},
+      {l:"Injuries",v:fmt(bc.injuries),d:`${fmt(bc.injuries/c.days,1)} per day`,dc:"flat"},
+      {l:"Serious or fatal",v:fmt(bc.serious),d:`${fmt(bc.serious/Math.max(1,bc.accidents)*100,1)}% of accidents`,dc:"flat"}];
+    for(const ci of state.calcItems) kpis.push({l:ci.name,v:fmt(evalCalc(ci,bc),2),d:"Calculated item",dc:"flat",calc:true});
+    let wx=null;
+    if(by==="weather"){ const clear=data[0]||1; wx=labels.map((k,i)=>({hl:i>0&&data[i]>clear*1.3,cells:[k,fmt(BUILDERS._wx?.[k]||0),fmt(data[i],2),"×"+fmt(data[i]/clear,2)]})); }
+    return {
+      title:pr.title||`${L} by ${by==="hour"?"time of day":by==="weather"?"weather condition":by}`,
+      sub: by==="weather"?"Weather observations joined on date from MET_DM.WEATHER_OBS by the Data Agent.":`${c.label}`,
+      tags:[type==="All"?"All incident types":type,c.label,...(by==="weather"?["+ weather join"]:[])],
+      kpis,
+      widgets:[
+        {kind:"chart",type:by==="month"?"line":"bar",span:2,title:`${L} by ${by==="hour"?"time of day":by}`,note:note||(by==="month"?"Monthly count":"Count, "+c.short),labels,sets:[{label:by==="weather"?"Per day":L,data,c:by==="weather"?"signal":"accent",fill:by==="month"}],horizontal:by==="street"},
+        by==="weather"
+          ? {kind:"table",span:2,title:"Weather risk multiplier",note:"Relative to clear days. Highlighted where risk is more than 30% higher.",cols:["Condition","Days","Accidents / day","vs Clear"],rows:wx}
+          : {kind:"table",span:2,title:"Detail",note:"",cols:[by==="hour"?"Time band":by[0].toUpperCase()+by.slice(1),"Records","Share"],rows:labels.map((k,i)=>({cells:[k,fmt(data[i]),fmt(data[i]/Math.max(1,total)*100,1)+"%"]}))}
+      ],
+      sources:["SAPC_DM.INCIDENTS",...(by==="weather"?["MET_DM.WEATHER_OBS"]:[])]
+    };
+  },
+  hotspots(pr){
+    const c=period("quarter",0), p=period("quarter",-1);
+    const rc=rows({p:c}), rp=rows({p});
+    const zc=groupCount(rc,"zone"), zp=groupCount(rp,"zone");
+    const zones=ZK.map(z=>({z,cur:zc[z]||0,rate:(zc[z]||0)/c.days,prev:(zp[z]||0)/p.days})).map(o=>({...o,ch:pct(o.rate,o.prev)})).sort((a,b)=>b.cur-a.cur);
+    const hot=zones.slice(0,3), share=hot.reduce((a,o)=>a+o.cur,0)/Math.max(1,rc.length)*100;
+    const sc=groupCount(rc,"street"); const streets=Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).slice(0,8);
+    const zoneOf=s=>ZK.find(z=>ZONES[z].streets.includes(s));
+    const spc=groupCount(rp,"street");
+    const heat=ZK.map(z=>HOURBANDS.map(b=>rc.filter(r=>r.zone===z&&band(r.hour)===b).length));
+    const maxH=Math.max(...heat.flat());
+    const peakBands = HOURBANDS.map((b,i)=>({b,v:heat.reduce((a,row)=>a+row[i],0)})).sort((a,b)=>b.v-a.v).slice(0,2).map(o=>o.b);
+    const fatal=rc.filter(r=>r.severity==="Fatal"), fatalHot=fatal.filter(r=>hot.some(h=>h.z===r.zone)).length;
+    const topStreet=streets[0];
+    state.lastHotspots={hot,streets,zoneOf,peakBands,sc,c,p};
+    const items=[
+      {s:"H",t:`<b>Zones ${hot.map(h=>h.z).join(", ")}</b> account for <b>${fmt(share,0)}%</b> of accidents this quarter, with daily rates up ${hot.map(h=>"+"+fmt(h.ch,0)+"%").join(", ")} respectively.`},
+      {s:"H",t:`<b>${topStreet}</b> (Zone ${zoneOf(topStreet)}) is the single worst corridor: ${fmt(sc[topStreet])} accidents, ${fmt(pct(sc[topStreet]/c.days,(spc[topStreet]||0)/p.days),0)}% higher per day than last quarter.`},
+      {s:"M",t:`Accidents peak in the <b>${peakBands.join("</b> and <b>")}</b> bands, matching commuter traffic.`},
+      {s:"M",t:`${fmt(fatalHot)} of ${fmt(fatal.length)} fatal accidents occurred in the three hotspot zones.`},
+      ...(state.weatherJoined?[{s:"M",t:`Joined weather data shows fog, rain and sandstorm days carry roughly 1.6–1.8× the accident rate of clear days.`}]:[])
+    ];
+    return {
+      title:pr.title||"Key challenges: accident hotspots",
+      sub:`Problems surfaced by the Insight Agent from ${c.label} data`,
+      tags:["Accident",c.label,"Insight Agent"],
+      kpis:[{l:"Hotspot zones",v:hot.map(h=>h.z).join(" · "),d:`${fmt(share,0)}% of all accidents`,dc:"up-bad"},
+        {l:"Worst corridor",v:fmt(sc[topStreet]),d:topStreet,dc:"up-bad"},
+        {l:"Peak window",v:peakBands[0],d:"Highest 3-hour band",dc:"flat"},
+        {l:"Fatal in hotspots",v:`${fmt(fatalHot)}/${fmt(fatal.length)}`,d:"Fatal accidents this quarter",dc:"up-bad"}],
+      widgets:[
+        {kind:"insights",span:2,title:"What the agent found",items},
+        {kind:"chart",type:"bar",title:"Accidents by zone, this quarter",note:"Hotspot zones in red",labels:zones.map(o=>"Zone "+o.z),sets:[{label:"Accidents",data:zones.map(o=>o.cur),c:zones.map((o,i)=>i<3?"bad":"prev")}]},
+        {kind:"chart",type:"bar",horizontal:true,title:"Top 8 streets",note:"Accident count, this quarter",labels:streets,sets:[{label:"Accidents",data:streets.map(s=>sc[s]),c:streets.map(s=>"ABC".includes(zoneOf(s))?"bad":"prev")}]},
+        {kind:"heat",span:2,title:"Zone × time-of-day heatmap",note:"Darker cells have more accidents",rows:ZK.map(z=>"Zone "+z),cols:HOURBANDS,vals:heat,max:maxH}
+      ],
+      sources:["SAPC_DM.INCIDENTS"]
+    };
+  }
+};
+BUILDERS._wx=null;
+
+/* =====================================================================
+   5. RENDERING — template SAPC-STD-v1
+   ===================================================================== */
+let charts=[];
+const css = v=>getComputedStyle(document.documentElement).getPropertyValue("--"+v).trim();
+function hexA(hex,a){const h=hex.replace("#","");const n=parseInt(h.length===3?h.split("").map(x=>x+x).join(""):h,16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+function renderDashboard(host, view){
+  charts.forEach(c=>c.destroy()); charts=[];
+  const pg=view.pages[view.active];
+  if(pg.builder==="breakdown"&&pg.params.by==="weather"){ // cache weather days for table
+    const c=period(pg.params.period||"quarter",0),days={};for(let d=new Date(c.s);d<c.e;d.setDate(d.getDate()+1)){const w=WEATHER[iso(d)].condition;days[w]=(days[w]||0)+1}BUILDERS._wx=days;
+  }
+  const spec=BUILDERS[pg.builder](pg.params);
+  const now=new Date();
+  host.innerHTML=`
+  <div class="toolbar">
+    <span class="t">${view.saved?`Saved dashboard · <b>${esc(view.name)}</b>`:"Unsaved analysis"} · ${view.pages.length} page${view.pages.length>1?"s":""}</span>
+    <button class="btn" data-act="save">Save as dashboard</button>
+    <button class="btn" data-act="embed">Add as page to existing…</button>
+    <button class="btn primary" data-act="pdf">Export PDF</button>
+  </div>
+  <article class="dash" id="dashEl">
+    <div class="dhead">
+      <div><h2>${esc(view.saved?view.name:spec.title)}</h2><div class="sub">${view.saved?esc(spec.title)+" · ":""}${spec.sub}</div></div>
+      <div class="meta">${spec.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
+    </div>
+    ${view.pages.length>1?`<div class="ptabs" role="tablist">${view.pages.map((p,i)=>`<button class="ptab" role="tab" aria-selected="${i===view.active}" data-page="${i}">${esc(p.title)}</button>`).join("")}</div>`:""}
+    <div class="dbody">
+      <div class="kpis">${spec.kpis.map(k=>`<div class="kpi${k.calc?" calc":""}"><div class="l">${esc(k.l)}${k.calc?" ƒ":""}</div><div class="v">${k.v}</div><div class="d ${k.dc}">${esc(k.d)}</div></div>`).join("")}</div>
+      <div class="grid">${spec.widgets.map((w,i)=>widgetHTML(w,i)).join("")}</div>
+    </div>
+    <div class="dfoot"><span>Template <b class="mono">SAPC-STD-v1</b></span><span>Sources: <span class="mono">${spec.sources.join(", ")}</span></span>${state.calcItems.length?`<span>Calculated items: ${state.calcItems.map(c=>`<span class="mono">${esc(c.name)} = ${esc(c.expr)}</span>`).join("; ")}</span>`:""}<span>Generated ${now.toLocaleString("en-GB")} by Dashboard Agent</span></div>
+  </article>`;
+  spec.widgets.forEach((w,i)=>{ if(w.kind==="chart") drawChart(document.getElementById("cv"+i),w) });
+  host.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{view.active=+b.dataset.page;renderPane()});
+  host.querySelector('[data-act="save"]').onclick=()=>send("Save this as a new dashboard");
+  host.querySelector('[data-act="embed"]').onclick=()=>send("Add this as a page to the existing Traffic Safety Overview dashboard");
+  host.querySelector('[data-act="pdf"]').onclick=()=>send("Export this dashboard as PDF");
+}
+function widgetHTML(w,i){
+  const head=`<h3>${esc(w.title)}</h3>${w.note?`<div class="note">${esc(w.note)}</div>`:""}`;
+  const cls=`card${w.span===2?" span2":""}`;
+  if(w.kind==="chart") return `<div class="${cls}">${head}<div class="cv" style="${w.horizontal?"height:280px":""}"><canvas id="cv${i}" role="img" aria-label="${esc(w.title)}"></canvas></div></div>`;
+  if(w.kind==="table") return `<div class="${cls}">${head}<div class="tbl"><table><thead><tr>${w.cols.map((c,j)=>`<th class="${j===1?"l":""}${w.calcFrom!=null&&j>=w.calcFrom?" calc":""}">${esc(c)}</th>`).join("")}</tr></thead><tbody>${w.rows.map(r=>`<tr class="${r.hl?"hl":""}">${r.cells.map((c,j)=>`<td class="${j===1?"l":""}${w.calcFrom!=null&&j>=w.calcFrom?" calc":""}">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></div>`;
+  if(w.kind==="insights") return `<div class="${cls}">${head}<ul class="ins">${w.items.map(it=>`<li><span class="sev ${it.s==="M"?"m":""}" title="${it.s==="H"?"High":"Medium"} priority">${it.s}</span><span>${it.t}</span></li>`).join("")}</ul></div>`;
+  if(w.kind==="heat"){ const bad=css("bad"), ink=css("ink");
+    return `<div class="${cls}">${head}<div class="tbl"><table class="heat"><thead><tr><th></th>${w.cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${w.rows.map((r,ri)=>`<tr><td style="text-align:left;font-weight:600">${r}</td>${w.vals[ri].map(v=>{const a=v/w.max;return`<td style="background:${hexA(bad,0.08+a*0.82)};color:${a>.55?"#fff":ink}">${v}</td>`}).join("")}</tr>`).join("")}</tbody></table></div></div>`;}
+  return "";
+}
+function drawChart(cv,w){
+  const col=k=>k==="accent"?css("accent"):k==="prev"?css("prev"):k==="signal"?css("signal"):k==="bad"?css("bad"):k;
+  const grid=css("chart-grid"), muted=css("muted"), ink=css("ink");
+  Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;
+  const ds=w.sets.map(s=>{const c=Array.isArray(s.c)?s.c.map(col):col(s.c);return{label:s.label,data:s.data,backgroundColor:w.type==="line"?hexA(c,.15):c,borderColor:w.type==="doughnut"?css("surface"):c,borderWidth:w.type==="line"?2.5:w.type==="doughnut"?2:0,fill:!!s.fill,tension:.3,pointRadius:w.type==="line"?3:0,pointBackgroundColor:c,borderRadius:w.type==="bar"?4:0,maxBarThickness:38}});
+  const scales= w.type==="doughnut"?{}:{x:{grid:{display:!!w.horizontal,color:grid},ticks:{color:muted},border:{color:grid}},y:{beginAtZero:true,grid:{color:grid,display:!w.horizontal},ticks:{color:muted},border:{display:false}}};
+  charts.push(new Chart(cv,{type:w.type,data:{labels:w.labels,datasets:ds},options:{responsive:true,maintainAspectRatio:false,animation:{duration:500},indexAxis:w.horizontal?"y":"x",
+    plugins:{legend:{display:w.sets.length>1||w.type==="doughnut",position:w.type==="doughnut"?"right":"top",align:"end",labels:{color:ink,boxWidth:10,boxHeight:10,usePointStyle:true}},
+      tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${fmt(ctx.parsed.y??ctx.parsed.x??ctx.parsed,2)}`}}},scales,cutout:"62%"}}));
+}
+
+/* ---------- Tabs & panes ---------- */
+const TABS=[["dash","Dashboard"],["library","Library"],["approvals","Approvals"],["ops","Operations"],["tickets","Data requests"],["audit","Audit log"]];
+function renderTabs(){
+  const pending=state.recs.filter(r=>r.status==="Pending").length;
+  const counts={library:state.library.length,approvals:pending,ops:state.dispatches.length,tickets:state.tickets.length,audit:state.audit.length};
+  document.getElementById("tabs").innerHTML=TABS.map(([k,l])=>`<button class="tab" role="tab" aria-selected="${state.tab===k}" data-tab="${k}">${l}${counts[k]!=null?`<span class="badge ${k==="approvals"&&pending?"hot":""}">${counts[k]}</span>`:""}</button>`).join("");
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;renderTabs();renderPane()});
+}
+function show(tab){state.tab=tab;renderTabs();renderPane()}
+function renderPane(){
+  const pane=document.getElementById("pane");
+  if(state.tab!=="dash"){charts.forEach(c=>c.destroy());charts=[]}
+  if(state.tab==="dash"){
+    if(!state.view){pane.innerHTML=`<div class="empty"><h3>No analysis yet</h3><p>Ask the agent for an analysis in plain language, or run the demo script below the chat box. Every dashboard is built from the centre's standard template, so layout and styling stay consistent.</p></div>`;return}
+    renderDashboard(pane,state.view);return;
+  }
+  if(state.tab==="library"){
+    pane.innerHTML=`<div class="sect">Saved dashboards</div><div class="lib">${state.library.map((d,i)=>`<div class="item info" data-open="${i}" tabindex="0" role="button"><div class="stripe"></div><div><h3>${esc(d.name)}</h3><div class="row"><span>${d.pages.length} page${d.pages.length>1?"s":""}</span><span>Owner: ${esc(d.owner)}</span></div><p style="font-size:12.5px">${d.pages.map(p=>esc(p.title)).join(" · ")}</p></div></div>`).join("")}</div>`;
+    pane.querySelectorAll("[data-open]").forEach(el=>el.onclick=el.onkeydown=(e)=>{if(e.type==="keydown"&&e.key!=="Enter")return;const d=state.library[+el.dataset.open];state.view={name:d.name,saved:true,pages:d.pages,active:0,ref:d};show("dash")});
+    return;
+  }
+  if(state.tab==="approvals"){
+    if(!state.recs.length){pane.innerHTML=`<div class="empty"><h3>Nothing awaiting approval</h3><p>Ask the agent how to reduce accidents. Its ranked recommendations appear here for a director, centre manager or responsible officer to approve or reject.</p></div>`;return}
+    pane.innerHTML=`<div class="list">${state.recs.map(r=>recItemHTML(r)).join("")}</div>`;wireRecs(pane);return;
+  }
+  if(state.tab==="ops"){
+    if(!state.dispatches.length){pane.innerHTML=`<div class="empty"><h3>No dispatches sent</h3><p>Approved recommendations are sent here automatically as directives to the right operational unit.</p></div>`;return}
+    pane.innerHTML=`<div class="list">${state.dispatches.map(d=>`<div class="item ${d.stage>=2?"ok":"pending"}"><div class="stripe"></div><div><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>${esc(d.unit)}</h3><span class="status ${d.stage>=2?"ok":"pending"}">${["Transmitted","Acknowledged","In execution"][d.stage]}</span></div><div class="row"><span class="mono">${d.id}</span><span>Priority: ${d.priority}</span><span>Approved by ${esc(d.by)}</span><span>Ref ${d.rec}</span></div><p><b>Directive:</b> ${esc(d.directive)}</p><ul class="timeline">${d.log.map(l=>`<li><time>${l.t.toLocaleTimeString("en-GB")}</time><span>${esc(l.m)}</span></li>`).join("")}</ul></div></div>`).join("")}</div>`;return;
+  }
+  if(state.tab==="tickets"){
+    if(!state.tickets.length){pane.innerHTML=`<div class="empty"><h3>No data requests</h3><p>When a question needs restricted data, the agent opens a provisioning ticket here instead of guessing.</p></div>`;return}
+    pane.innerHTML=`<div class="list">${state.tickets.map(t=>`<div class="item ${t.status==="Open"?"pending":"info"}"><div class="stripe"></div><div><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><h3>${esc(t.title)}</h3><span class="status ${t.status==="Open"?"pending":"info"}">${t.status}</span></div><div class="row"><span class="mono">${t.id}</span><span>Source: <span class="mono">${t.source}</span></span><span>Classification: ${t.cls}</span><span>Assigned: ${t.assignee}</span><span>SLA: ${t.sla}</span></div><p>${esc(t.justification)}</p></div></div>`).join("")}</div>`;return;
+  }
+  if(state.tab==="audit"){
+    pane.innerHTML=`<div class="toolbar"><span class="t">Every approval, rejection, dispatch, data request and save is recorded. Each entry's hash chains to the one before it.</span></div><div class="card tbl" style="background:var(--surface)"><table class="audit"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th><th>Hash</th></tr></thead><tbody>${state.audit.map(e=>`<tr><td class="h">${e.ts.toLocaleTimeString("en-GB")}</td><td>${esc(e.actor)}</td><td><span class="status ${/Reject/.test(e.action)?"no":/Approv|Dispatch/.test(e.action)?"ok":"info"}">${esc(e.action)}</span></td><td>${esc(e.target)}</td><td>${esc(e.details)}</td><td class="h">${e.hash}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+}
+
+/* ---------- Recommendations (prescriptive) ---------- */
+function recItemHTML(r,compact){
+  const st=r.status==="Pending"?"pending":r.status==="Approved"?"ok":"no";
+  const body=`<div class="h"><span><span class="rank">OPTION ${r.rank}</span> <strong>${esc(r.title)}</strong></span><span class="status ${st}">${r.status}</span></div>
+    <div class="m"><span>Expected impact: <b>${esc(r.impact)}</b></span><span>Cost: ${r.cost}</span><span>Confidence: ${r.conf}%</span><span>Executes via: ${esc(r.unit)}</span></div>
+    <div style="font-size:12.5px">${esc(r.why)}</div>
+    ${r.status==="Pending"?`<div class="acts"><button class="btn approve" data-ok="${r.id}">Approve &amp; dispatch</button><button class="btn reject" data-no="${r.id}">Reject</button></div><div class="reason" data-reason="${r.id}" hidden><input id="reason-${r.id}" placeholder="Reason for rejection (logged)"><button class="btn" data-confirm="${r.id}">Confirm</button></div>`
+      :`<div class="m" style="margin-top:6px">${r.status} by ${esc(r.decidedBy)} at ${r.decidedAt.toLocaleTimeString("en-GB")}${r.reasonText?` · Reason: ${esc(r.reasonText)}`:""}</div>`}`;
+  return compact?`<div class="rec" data-rec="${r.id}">${body}</div>`:`<div class="item ${st}" data-rec="${r.id}"><div class="stripe"></div><div>${body}</div></div>`;
+}
+function wireRecs(root){
+  root.querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>decide(b.dataset.ok,true));
+  root.querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{const box=root.querySelector(`[data-reason="${b.dataset.no}"]`);box.hidden=false;box.querySelector("input").focus()});
+  root.querySelectorAll("[data-confirm]").forEach(b=>b.onclick=()=>{const v=root.querySelector(`#reason-${b.dataset.confirm}`).value.trim();decide(b.dataset.confirm,false,v||"No reason given")});
+}
+function refreshRecViews(){
+  document.querySelectorAll(".msgs [data-rec]").forEach(el=>{const r=state.recs.find(x=>x.id===el.dataset.rec);const tmp=document.createElement("div");tmp.innerHTML=recItemHTML(r,true);el.replaceWith(tmp.firstElementChild)});
+  wireRecs(document.getElementById("msgs"));
+  renderTabs(); if(state.tab==="approvals") renderPane();
+}
+function decide(id,ok,reason){
+  const r=state.recs.find(x=>x.id===id); if(!r||r.status!=="Pending")return;
+  if(!canApprove()){toast("Your role (Data Analyst) can view recommendations but cannot approve them. Switch to an approver role at the top right.");audit("Approval blocked",r.id,`${role()} lacks approval authority for "${r.title}"`);return}
+  r.status=ok?"Approved":"Rejected"; r.decidedBy=role(); r.decidedAt=new Date(); r.reasonText=reason;
+  audit(ok?"Approved":"Rejected",r.id,ok?r.title:`${r.title} — reason: ${reason}`);
+  if(ok){
+    const d={id:"OPS-"+(++state.seq.ops),unit:r.unit,directive:r.directive,priority:r.priority,by:role(),rec:r.id,stage:0,log:[{t:new Date(),m:"Directive generated by execution rule "+r.rule+" and transmitted"}]};
+    state.dispatches.unshift(d);
+    audit("Dispatched",d.id,`${d.unit}: ${d.directive}`);
+    agentSay(`<p>Approved. Execution rule <span class="mono">${r.rule}</span> fired and dispatch <span class="mono">${d.id}</span> was sent to <b>${esc(d.unit)}</b>:</p><p style="font-style:italic">“${esc(d.directive)}”</p>`,[{agent:"Execution Agent",msg:`Rule ${r.rule} matched ${r.id} → ${d.unit}`},{agent:"Execution Agent",msg:`POST ops-gateway/directives ${d.id} → 202 Accepted`}],[{label:"Open Operations",fn:()=>show("ops")}]);
+    setTimeout(()=>{d.stage=1;d.log.push({t:new Date(),m:"Acknowledged by duty officer"});if(state.tab==="ops")renderPane()},2500);
+    setTimeout(()=>{d.stage=2;d.log.push({t:new Date(),m:d.unit.includes("Patrol")?"Units assigned and en route":"Work order scheduled"});if(state.tab==="ops")renderPane()},5500);
+  } else {
+    agentSay(`<p>Option ${r.rank} rejected and the reason was logged. No action was dispatched.</p>`,[{agent:"Governance",msg:`Decision recorded on audit chain`}]);
+  }
+  refreshRecViews(); toast(ok?`Approved · dispatch sent to ${r.unit}`:`Rejected · decision logged`);
+}
+function buildRecs(){
+  if(!state.lastHotspots) BUILDERS.hotspots({});
+  const H=state.lastHotspots, [z1,z2,z3]=H.hot.map(h=>h.z);
+  const topIn=z=>H.streets.find(s=>H.zoneOf(s)===z)||ZONES[z].streets[0];
+  const s1=topIn(z1), s2=topIn(z2), s3=topIn(z3);
+  const perMonth=s=>H.sc[s]/H.c.days*30;
+  const peak=H.peakBands.map(b=>b.replace("–",":00–")+":00").join(" and ");
+  const mk=(o)=>({id:"REC-"+String(++state.seq.rec).padStart(3,"0"),status:"Pending",...o});
+  const list=[
+    mk({title:`Deploy 2 additional patrols on ${s1} during peak hours`,unit:"Operations Unit · Patrol Command",rule:"EXR-PATROL-01",priority:"High",cost:"Medium",conf:88,
+      impact:`−${fmt(perMonth(s1)*0.28,0)} accidents/month (≈28%)`,score:.28*88/1.5,
+      why:`${s1} is the busiest accident corridor in Zone ${z1}. Visible patrols at peak (${peak}) have the strongest historical effect on collision rates.`,
+      directive:`Deploy 2 additional patrol units to ${s1}, Zone ${z1}, daily ${peak} for 14 days starting tomorrow. Report accident counts at end of shift.`}),
+    mk({title:`Install mobile speed enforcement on ${s2}`,unit:"Traffic Police · Enforcement Section",rule:"EXR-ENFORCE-02",priority:"High",cost:"Low",conf:78,
+      impact:`−${fmt(perMonth(s2)*0.18,0)} accidents/month (≈18%)`,score:.18*78/1,
+      why:`Zone ${z2} shows rising serious-injury accidents. Mobile cameras are fast to deploy and cheap to run.`,
+      directive:`Position 2 mobile speed-enforcement units on ${s2}, Zone ${z2}, rotating locations every 48 hours for 30 days.`}),
+    mk({title:`Request signal-timing and junction review on ${s3}`,unit:"Roads & Transport Liaison",rule:"EXR-ENGINEER-03",priority:"Medium",cost:"High",conf:66,
+      impact:`−${fmt(perMonth(s3)*0.30,0)} accidents/month (≈30%, within 8–12 weeks)`,score:.30*66/3,
+      why:`Accidents in Zone ${z3} cluster at junctions. Engineering fixes are slower but give the largest lasting reduction.`,
+      directive:`Open an engineering work order for signal-timing and junction-layout review on ${s3}, Zone ${z3}; share findings with SAPC within 14 days.`}),
+    mk({title:`Send geo-targeted safety alerts in Zones ${z1}–${z3} on low-visibility days`,unit:"Media & Community Unit",rule:"EXR-COMMS-04",priority:"Medium",cost:"Low",conf:61,
+      impact:`−5 to 8% on fog, rain and sandstorm days`,score:.065*61/1,
+      why:`Low-visibility days carry 1.6–1.8× the accident rate of clear days. Alerts are a low-cost way to reach drivers in the hotspot zones.`,
+      directive:`Activate geo-targeted SMS and app safety alerts for Zones ${z1}, ${z2} and ${z3} whenever the Met Office forecasts fog, rain or sandstorm.`})
+  ].sort((a,b)=>b.score-a.score);
+  list.forEach((r,i)=>r.rank=i+1);
+  return list;
+}
+
+/* =====================================================================
+   6. CHAT + AGENT ORCHESTRATION
+   ===================================================================== */
+const msgs=document.getElementById("msgs");
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function scrollDown(){msgs.scrollTop=msgs.scrollHeight}
+function addUser(t){const el=document.createElement("div");el.className="msg user";el.textContent=t;msgs.appendChild(el);scrollDown()}
+function agentShell(){const el=document.createElement("div");el.className="msg agent";el.innerHTML=`<div class="who"><i></i>SAPC Orchestrator</div><div class="trace"></div><div class="bubble"><span class="thinking">Planning</span></div>`;msgs.appendChild(el);scrollDown();return el}
+function fillAgent(el,html,actions,recs){
+  const b=el.querySelector(".bubble");b.innerHTML=html+(recs?recs.map(r=>recItemHTML(r,true)).join(""):"");
+  if(actions&&actions.length){const a=document.createElement("div");a.className="acts";actions.forEach(x=>{const btn=document.createElement("button");btn.className="btn"+(x.primary?" primary":"");btn.textContent=x.label;btn.onclick=x.fn;a.appendChild(btn)});b.appendChild(a)}
+  if(recs) wireRecs(el); scrollDown();
+}
+async function agentSay(html,trace=[],actions){const el=agentShell();const tr=el.querySelector(".trace");for(const s of trace){await sleep(220);addStep(tr,s)}if(!trace.length)tr.remove();fillAgent(el,html,actions)}
+function addStep(tr,s){const d=document.createElement("div");d.className="st";d.innerHTML=`<b>${esc(s.agent)} ›</b><span>${esc(s.msg)}</span>`;tr.appendChild(d);scrollDown()}
+
+let busy=false;
+async function send(text){
+  text=(text||"").trim(); if(!text||busy)return; busy=true; document.getElementById("send").disabled=true;
+  addUser(text); markScript(text);
+  const el=agentShell(), tr=el.querySelector(".trace");
+  let res; try{ res=route(text) }catch(e){ console.error(e); res={trace:[],html:`<p>Something went wrong while handling that request: ${esc(e.message)}.</p>`} }
+  for(const s of res.trace){await sleep(260+Math.random()*180);addStep(tr,s)}
+  if(!res.trace.length) tr.remove();
+  await sleep(200);
+  fillAgent(el,res.html,res.actions,res.recs);
+  if(res.after) res.after();
+  busy=false; document.getElementById("send").disabled=false;
+}
+
+/* ---------- Intent routing ---------- */
+const has=(t,re)=>re.test(t);
+function parseType(t){return has(t,/theft|robber|stolen/)?"Theft":has(t,/assault|violen/)?"Assault":has(t,/vandal/)?"Vandalism":has(t,/violation|speeding ticket/)?"Traffic Violation":has(t,/\b(incident|crime|all types|overall)/)?"All":"Accident"}
+function parsePeriod(t){return has(t,/month/)?"month":has(t,/year|annual|ytd/)?"year":"quarter"}
+function parseBy(t){return has(t,/weather|rain|fog|sandstorm|visibility/)?"weather":has(t,/hour|time of day|peak time|time band/)?"hour":has(t,/severity/)?"severity":has(t,/street|road|corridor/)?"street":has(t,/by type|category|types/)?"type":has(t,/trend|by month|monthly/)?"month":"zone"}
+function sqlRange(p){return `'${iso(p.s)}' AND '${iso(new Date(p.e-864e5))}'`}
+function setView(page){state.view={name:null,saved:false,pages:[page],active:0}}
+const viewActions=()=>[{label:"Save as dashboard",fn:()=>send("Save this as a new dashboard")},{label:"Add to existing dashboard",fn:()=>send("Add this as a page to the existing Traffic Safety Overview dashboard")},{label:"Export PDF",fn:()=>send("Export this dashboard as PDF")}];
+
+function route(raw){
+  const t=raw.toLowerCase();
+  if(has(t,/^(help|what can you do|\?)/)) return intentHelp();
+  if(has(t,/\b(pdf|export|download|print)\b/)) return intentPDF();
+  if(has(t,/\b(save|store)\b/) && !has(t,/\b(page|existing)\b/)) return intentSave(raw);
+  if(has(t,/\b(add|embed|insert|append)\b.*\b(page|existing|dashboard)\b/) && state.view && !has(t,/weather|driver|licen|insurance/)) return intentEmbed(raw);
+  if(has(t,/calculat|formula|\bmeasure\b|=|divided by/)) return intentCalc(raw);
+  if(has(t,/driver|licen[cs]e|insurance|medical|hospital|national id|emirates id|criminal record|phone number|cctv|passport|personal data/)) return intentRestricted(raw);
+  if(has(t,/weather|rain|fog|sandstorm|visibility/) && !state.weatherJoined) return intentDataAgent(raw);
+  if(has(t,/recommend|reduce|mitigat|how (can|do|should|could) we|solution|option|toward[s]? zero|prevent|what should we do|lower/)) return intentRecommend();
+  if(has(t,/problem|challenge|issue|hot ?spot|concentrat|key (risk|finding)|where .*(most|high)|insight|root cause|what.*wrong/)) return intentHotspots();
+  if(has(t,/compar|\bvs\b|versus|against|previous|last (quarter|month|year)|change/)) return intentCompare(t);
+  if(has(t,/show|display|dashboard|chart|breakdown|by (zone|hour|street|type|severity|month|weather)|trend|how many|count/)) return intentBreakdown(t);
+  return {trace:[{agent:"Orchestrator",msg:"No confident intent match (score < 0.6)"}],html:`<p>I'm not sure what analysis you need. Try one of these:</p><ul><li>“Compare thefts this month with last month”</li><li>“Show accidents by time of day”</li><li>“Create a calculated item Severity Ratio = serious / accidents * 100”</li><li>“What are the main problems?”</li></ul>`};
+}
+
+function intentHelp(){return{trace:[],html:`<p>I coordinate a team of agents over the centre's incident data. I can:</p><ul><li><b>Build dashboards</b> from a description, always in the standard template</li><li><b>Add calculated items</b> from a formula you describe</li><li><b>Fetch missing data</b> through the Data Agent, or open a provisioning ticket if it's restricted</li><li><b>Find problems</b> and <b>recommend ranked actions</b> for approval</li><li><b>Dispatch approved actions</b> to operational units, with every decision logged</li></ul>`}}
+
+function intentCompare(t){
+  const type=parseType(t), kind=parsePeriod(t), c=period(kind,0), p=period(kind,-1);
+  const nC=rows({type,p:c}).length, nP=rows({type,p}).length, d=pct(nC/c.days,nP/p.days);
+  const page={title:`${c.short} vs ${p.short}`,builder:"compare",params:{type,period:kind}};
+  const zc=groupCount(rows({type,p:c}),"zone"), zp=groupCount(rows({type,p}),"zone");
+  const risers=ZK.map(z=>({z,ch:pct((zc[z]||0)/c.days,(zp[z]||0)/p.days)})).sort((a,b)=>b.ch-a.ch).filter(o=>o.ch>10);
+  return {
+    trace:[
+      {agent:"Orchestrator",msg:`Intent: compare_periods · metric=${type} · grain=${kind}`},
+      {agent:"Data Agent",msg:`SELECT zone, severity, hour, COUNT(*) FROM SAPC_DM.INCIDENTS WHERE type${type==="All"?" IS NOT NULL":`='${type}'`} AND date BETWEEN ${sqlRange(c)} GROUP BY 1,2,3 → ${fmt(nC)} rows`},
+      {agent:"Data Agent",msg:`Same query for ${p.short} (${sqlRange(p)}) → ${fmt(nP)} rows`},
+      {agent:"Dashboard Agent",msg:`Applied template SAPC-STD-v1 · ${5+state.calcItems.length} KPIs, 4 charts, 1 table`},
+      {agent:"QA Check",msg:"Totals reconcile with source (0 rows dropped) · per-day normalisation applied"}
+    ],
+    html:`<p>Your dashboard is ready. ${TYPE_LABEL(type)} are running at <b>${fmt(nC/c.days,1)} per day</b> in ${c.label}, ${d>=0?"up":"down"} <b>${fmt(Math.abs(d),1)}%</b> from ${fmt(nP/p.days,1)} per day in ${p.short}.</p>${risers.length?`<p>The rise is concentrated in <b>${risers.map(r=>"Zone "+r.z+` (+${fmt(r.ch,0)}%)`).join(", ")}</b>.</p>`:""}`,
+    actions:viewActions(),
+    after:()=>{setView(page);show("dash")}
+  };
+}
+function intentBreakdown(t){
+  const type=parseType(t), by=parseBy(t), kind=has(t,/year|annual/)?"year":"quarter";
+  if(by==="weather"&&!state.weatherJoined) return intentDataAgent(t);
+  const page={title:`By ${by}`,builder:"breakdown",params:{type,by,period:kind}};
+  const c=period(kind,0), n=rows({type,p:c}).length;
+  return {trace:[{agent:"Orchestrator",msg:`Intent: breakdown · metric=${type} · dimension=${by}`},{agent:"Data Agent",msg:`SELECT ${by}, COUNT(*) FROM SAPC_DM.INCIDENTS WHERE type='${type}' AND date BETWEEN ${sqlRange(c)} GROUP BY 1 → ${fmt(n)} rows`},{agent:"Dashboard Agent",msg:"Applied template SAPC-STD-v1"}],
+    html:`<p>Here is ${TYPE_LABEL(type).toLowerCase()} by ${by==="hour"?"time of day":by} for ${c.label}: ${fmt(n)} records in total.</p>`,actions:viewActions(),after:()=>{setView(page);show("dash")}};
+}
+function intentCalc(raw){
+  let name=(raw.match(/["“'‘]([^"”'’]+)["”'’]/)||[])[1], expr;
+  const eq=raw.indexOf("=");
+  if(eq>=0){expr=raw.slice(eq+1); if(!name){const left=raw.slice(0,eq);name=(/\b(called|named)\b/i.test(left)?left.replace(/^.*\b(called|named)\b\s*/i,""):left.replace(/^.*\b(item|metric|measure)\b\s*/i,"")).trim()}}
+  else {const m=raw.match(/\b(?:as|is|equals|:)\s+(.+)$/i); expr=m&&m[1]; if(!name){const n=raw.match(/\b(?:called|named)\s+(.+?)\s+(?:as|is|equals)\b/i); name=n&&n[1]}}
+  if(!expr) return {trace:[{agent:"Calc Agent",msg:"Could not find a formula"}],html:`<p>Please describe the formula, for example: <span class="mono">Injury Rate = injuries / accidents * 100</span>. Available fields: accidents, incidents, injuries, fatalities, serious, days.</p>`};
+  let e=expr.toLowerCase().replace(/[.?!]+\s*$/,"").replace(/\bdivided by\b|\bover\b/g,"/").replace(/\b(times|multiplied by)\b/g,"*").replace(/\bplus\b/g,"+").replace(/\bminus\b/g,"-").replace(/\bper day\b/g,"/ days").replace(/\bthe\b|\bnumber of\b|\btotal\b/g,"").replace(/×/g,"*").replace(/÷/g,"/");
+  const unknown=[];
+  const code=e.replace(/[a-z_]+/g,w=>{if(VARS[w])return`v.${VARS[w]}`;unknown.push(w);return w});
+  if(unknown.length||!/^[\sv.a-z\d+\-*/()]+$/.test(code)) return {trace:[{agent:"Calc Agent",msg:`Unrecognised terms: ${unknown.join(", ")||"symbols"}`}],html:`<p>I couldn't map <b>${esc(unknown.join(", ")||expr)}</b> to a field. Available fields: <span class="mono">accidents, incidents, injuries, fatalities, serious, days</span>.</p>`};
+  let fn; try{fn=new Function("v","return "+code); fn({accidents:1,incidents:1,injuries:1,fatalities:1,serious:1,days:1})}catch(err){return{trace:[{agent:"Calc Agent",msg:"Syntax check failed"}],html:`<p>That formula has a syntax problem. Try something like <span class="mono">Fatality Rate = fatalities / accidents * 1000</span>.</p>`}}
+  name=(name||`Calculated item ${state.calcItems.length+1}`).replace(/^(a|an|the)\s+/i,"").replace(/\s+(as|is)$/i,"").trim();
+  name=name.replace(/\b\w/g,c=>c.toUpperCase());
+  const clean=e.replace(/\s+/g," ").trim();
+  const item={name,expr:clean,fn,lowerBetter:!/clearance|resolution|arrest/i.test(name)};
+  state.calcItems=state.calcItems.filter(c=>c.name!==name).concat(item);
+  if(!state.view) setView({title:"Comparison",builder:"compare",params:{type:"Accident",period:"quarter"}});
+  const c=period("quarter",0), val=evalCalc(item,base(c));
+  audit("Calculated item created",name,clean);
+  return {trace:[{agent:"Orchestrator",msg:"Intent: create_calculated_item"},{agent:"Calc Agent",msg:`Parsed: ${name} := ${clean}`},{agent:"Calc Agent",msg:`Validated fields [${[...new Set(code.match(/v\.\w+/g))].map(x=>x.slice(2)).join(", ")}] · type=numeric · sample=${fmt(val,2)}`},{agent:"Dashboard Agent",msg:"Added as KPI tile and table column on current dashboard"}],
+    html:`<p>Calculated item <b>${esc(name)}</b> created as <span class="mono">${esc(clean)}</span>. Its value for ${c.label} is <b>${fmt(val,2)}</b>. It now appears on the dashboard as a dashed KPI tile marked ƒ and as a table column, and it will be available in every new dashboard.</p>`,
+    after:()=>show("dash")};
+}
+function intentDataAgent(raw){
+  state.weatherJoined=true; state.fields.push("weather_condition","visibility_km");
+  const page={title:"Weather impact",builder:"breakdown",params:{type:"Accident",by:"weather",period:"quarter"}};
+  const n=Object.keys(WEATHER).length;
+  audit("Data retrieved","MET_DM.WEATHER_OBS",`Data Agent joined weather_condition, visibility_km on date (${n} daily rows)`);
+  return {trace:[
+      {agent:"Orchestrator",msg:"Requested field 'weather' not in active dataset SAPC_DM.INCIDENTS"},
+      {agent:"Catalog",msg:"Found weather_condition in MET_DM.WEATHER_OBS · access: internal · granted for SAPC analysts"},
+      {agent:"Orchestrator",msg:"Delegating to Data Agent (accessible source, no ticket needed)"},
+      {agent:"Data Agent",msg:`SELECT obs_date, weather_condition, visibility_km FROM MET_DM.WEATHER_OBS → ${fmt(n)} rows`},
+      {agent:"Data Agent",msg:"LEFT JOIN on INCIDENTS.date = obs_date · match rate 100%"},
+      {agent:"Dashboard Agent",msg:"Built weather impact page on template SAPC-STD-v1"}],
+    html:`<p>Weather wasn't in the active dataset, but it is available internally. The <b>Data Agent</b> pulled <span class="mono">weather_condition</span> and <span class="mono">visibility_km</span> from <span class="mono">MET_DM.WEATHER_OBS</span> and joined them on date. No ticket was needed.</p><p>Fog, rain and sandstorm days show a clearly higher accident rate than clear days.</p>`,
+    actions:viewActions(),after:()=>{setView(page);show("dash")}};
+}
+function intentRestricted(raw){
+  const t=raw.toLowerCase();
+  const src = has(t,/insurance/)?["Insurance Claims (external)","INS_EXT.CLAIMS"]:has(t,/medical|hospital/)?["Health Authority – trauma records","MOH_EXT.TRAUMA_ADMISSIONS"]:has(t,/cctv/)?["CCTV footage index","OPS_SEC.CCTV_EVENTS"]:["Traffic Licensing Authority – driver registry","TLA_RESTRICTED.DRIVER_REGISTRY"];
+  const tk={id:`DRQ-${TODAY.getFullYear()}-${String(++state.seq.drq).padStart(4,"0")}`,title:`Access to ${src[0]}`,source:src[1],cls:"Restricted · personal data",assignee:"Data Governance Office",sla:"3 business days",status:"Open",
+    justification:`Requested by ${role()} through SAPC Agent Console: "${raw}". Needed to link accident records to the requested attributes for the hotspot analysis. Only aggregated, de-identified output will be shown on dashboards.`};
+  state.tickets.unshift(tk);
+  audit("Data request opened",tk.id,`${src[1]} (restricted) — ${raw}`);
+  setTimeout(()=>{tk.status="In review";if(state.tab==="tickets")renderPane()},4000);
+  return {trace:[
+      {agent:"Orchestrator",msg:"Requested attributes not in active dataset"},
+      {agent:"Catalog",msg:`Located in ${src[1]} · classification: RESTRICTED (PII)`},
+      {agent:"Policy",msg:`Role '${role()}' has no standing grant → direct retrieval denied`},
+      {agent:"Ticket Agent",msg:`Created ${tk.id} → Data Governance Office · SLA 3 business days`}],
+    html:`<p>That data lives in <span class="mono">${src[1]}</span>, which is <b>restricted</b> personal data, so the Data Agent can't pull it directly. I opened data request <b class="mono">${tk.id}</b> with the Data Governance Office, with a justification attached. I'll add the fields to the analysis once access is provisioned.</p>`,
+    actions:[{label:"View ticket",fn:()=>show("tickets")}]};
+}
+function intentHotspots(){
+  const page={title:"Key challenges",builder:"hotspots",params:{}};
+  BUILDERS.hotspots({}); const H=state.lastHotspots;
+  return {trace:[
+      {agent:"Orchestrator",msg:"Intent: identify_challenges on current data"},
+      {agent:"Insight Agent",msg:"Ranking zones by volume and per-day growth vs previous quarter"},
+      {agent:"Insight Agent",msg:"Street-level concentration test · top-8 corridors"},
+      {agent:"Insight Agent",msg:"Zone × hour density scan (8 bands)"},
+      {agent:"Dashboard Agent",msg:"Built insights page on template SAPC-STD-v1"}],
+    html:`<p>The main problem is concentration: <b>Zones ${H.hot.map(h=>h.z).join(", ")}</b> carry most of this quarter's accidents and are all rising. The worst single corridor is <b>${H.streets[0]}</b>, and accidents peak in the ${H.peakBands.join(" and ")} bands. Full findings are on the dashboard.</p><p>Ask me how to reduce them and I'll propose ranked options.</p>`,
+    actions:[{label:"Recommend actions",primary:true,fn:()=>send("How can we reduce accidents in these zones toward zero?")},...viewActions()],
+    after:()=>{setView(page);show("dash")}};
+}
+function intentRecommend(){
+  const list=buildRecs(); state.recs=list.concat(state.recs.filter(r=>r.status!=="Pending"));
+  audit("Recommendations generated",list.map(r=>r.id).join(", "),`${list.length} options awaiting approval`);
+  return {trace:[
+      {agent:"Orchestrator",msg:"Intent: prescribe_actions · target: accidents → 0 in hotspot zones"},
+      {agent:"Insight Agent",msg:`Hotspots: Zones ${state.lastHotspots.hot.map(h=>h.z).join(", ")} · peak ${state.lastHotspots.peakBands.join(", ")}`},
+      {agent:"Recommendation Agent",msg:"Generated 4 interventions from playbook SAPC-PB-TRAFFIC (patrol, enforcement, engineering, comms)"},
+      {agent:"Recommendation Agent",msg:"Ranked by expected reduction × confidence ÷ cost"},
+      {agent:"Governance",msg:"Approval required from Director, Centre Manager or Responsible Officer"}],
+    html:`<p>Here are ${list.length} ranked options. Each one needs explicit approval. Approved options are dispatched automatically to the responsible unit, and every decision is logged.</p>`,
+    recs:list, after:()=>renderTabs()};
+}
+function intentSave(raw){
+  if(!state.view) return {trace:[],html:"<p>There's no analysis on screen to save yet.</p>"};
+  const q=(raw.match(/["“'‘]([^"”'’]+)["”'’]/)||[])[1] || (raw.match(/\b(?:as|named|called)\s+(?!a new\b)(.+)$/i)||[])[1];
+  const pg=state.view.pages[state.view.active];
+  const name=(q&&!/new dashboard/i.test(q)?q:`${BUILDERS[pg.builder](pg.params).title}`).trim();
+  const d={name,owner:role(),pages:state.view.pages.map(p=>({...p}))};
+  state.library=state.library.filter(x=>x.name!==name).concat(d);
+  state.view={name,saved:true,pages:d.pages,active:0,ref:d};
+  audit("Dashboard saved",name,`${d.pages.length} page(s), template SAPC-STD-v1`);
+  return {trace:[{agent:"Orchestrator",msg:"Intent: save_dashboard (standalone)"},{agent:"Dashboard Agent",msg:`Persisted "${name}" to dashboard library`}],
+    html:`<p>Saved as a standalone dashboard: <b>${esc(name)}</b>. You'll find it in the Library tab.</p>`,actions:[{label:"Open Library",fn:()=>show("library")}],after:()=>show("dash")};
+}
+function intentEmbed(raw){
+  const t=raw.toLowerCase();
+  let target=state.library.find(d=>t.includes(d.name.toLowerCase()))||state.library[0];
+  const pg={...state.view.pages[state.view.active]}; pg.title=BUILDERS[pg.builder](pg.params).title.replace(/^Accidents( by|:)?\s*/,"")||pg.title;
+  target.pages.push(pg);
+  state.view={name:target.name,saved:true,pages:target.pages,active:target.pages.length-1,ref:target};
+  audit("Page added to dashboard",target.name,`New page "${pg.title}" (page ${target.pages.length})`);
+  return {trace:[{agent:"Orchestrator",msg:"Intent: embed_page"},{agent:"Dashboard Agent",msg:`Matched existing dashboard "${target.name}" · appended page ${target.pages.length}`}],
+    html:`<p>Added as page ${target.pages.length} of <b>${esc(target.name)}</b>.</p>`,after:()=>show("dash")};
+}
+function intentPDF(){
+  if(!state.view) return {trace:[],html:"<p>Open or create a dashboard first, then I can export it.</p>"};
+  return {trace:[{agent:"Orchestrator",msg:"Intent: export_pdf"},{agent:"Report Agent",msg:"Rendering current page, A4 landscape, with source and template footer"}],
+    html:`<p>Generating the PDF report now.</p>`,
+    after:async()=>{show("dash");await sleep(700);try{await exportPDF();audit("Exported PDF",state.view.saved?state.view.name:"Unsaved analysis","A4 landscape")}catch(e){console.error(e);toast("PDF export failed: "+e.message)}}};
+}
+async function exportPDF(){
+  const el=document.getElementById("dashEl"); if(!el||!window.html2canvas||!window.jspdf) throw new Error("export libraries not loaded");
+  const canvas=await html2canvas(el,{scale:2,backgroundColor:css("surface"),useCORS:true});
+  const {jsPDF}=window.jspdf; const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+  const W=297,H=210,m=8,iw=W-2*m, ih=canvas.height*iw/canvas.width, img=canvas.toDataURL("image/jpeg",0.92);
+  let y=0; const page=H-2*m;
+  while(y<ih){ if(y>0) pdf.addPage(); pdf.addImage(img,"JPEG",m,m-y,iw,ih); y+=page; }
+  const fname=(state.view.saved?state.view.name:"SAPC-analysis").replace(/[^\w-]+/g,"_")+".pdf";
+  pdf.save(fname);
+  toast(`PDF saved as ${fname}. If nothing downloaded, this viewer blocks downloads; open the local copy in a browser.`);
+}
+
+/* ---------- Toast ---------- */
+let toastT; function toast(m){document.querySelectorAll(".toast").forEach(e=>e.remove());const d=document.createElement("div");d.className="toast";d.setAttribute("role","status");d.textContent=m;document.body.appendChild(d);clearTimeout(toastT);toastT=setTimeout(()=>d.remove(),5200)}
+
+/* ---------- Demo script ---------- */
+const SCRIPT=[
+  "Compare accident rates this quarter against the previous quarter",
+  "Create a calculated item called Injury Rate = injuries / accidents * 100",
+  "Add weather conditions to the analysis",
+  "Include driver licence history for drivers involved",
+  "What are the key problems in this data?",
+  "How can we reduce accidents in these zones toward zero?",
+  "Save this as 'Hotspot Review'",
+  "Export this dashboard as PDF"
+];
+const done=new Set();
+function renderScript(){document.getElementById("script").innerHTML=SCRIPT.map((s,i)=>`<button class="chip${done.has(i)?" done":""}" data-s="${i}" title="${esc(s)}"><em>${i+1}</em>${esc(s.length>44?s.slice(0,42)+"…":s)}</button>`).join("");
+  document.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>send(SCRIPT[+b.dataset.s]))}
+function markScript(t){const i=SCRIPT.indexOf(t);if(i>=0){done.add(i);renderScript()}}
+
+/* ---------- Boot ---------- */
+document.getElementById("form").addEventListener("submit",e=>{e.preventDefault();const q=document.getElementById("q");send(q.value);q.value=""});
+document.getElementById("q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();document.getElementById("form").requestSubmit()}});
+document.getElementById("role").addEventListener("change",()=>{audit("Role switched",role(),"Session identity changed for demo");toast(`Now acting as ${role()}${canApprove()?" (can approve)":" (view only)"}`)});
+const mq=matchMedia("(prefers-color-scheme: dark)"); mq.addEventListener?.("change",()=>{if(state.tab==="dash")renderPane()});
+new MutationObserver(()=>{if(state.tab==="dash")renderPane()}).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+audit("Session started","SAPC Agent Console",`Active dataset SAPC_DM.INCIDENTS (${fmt(INCIDENTS.length)} rows)`);
+renderScript(); renderTabs(); renderPane();
+agentSay(`<p>Good day. I'm the SAPC Orchestrator. I work with a Data Agent, Dashboard Agent, Insight Agent, Recommendation Agent and Execution Agent over <b>${fmt(INCIDENTS.length)}</b> incident records.</p><p>Describe the analysis you need in plain language, or click the numbered demo steps below to walk through the full flow from question to dispatched action.</p>`);
+</script>
+</body></html>
